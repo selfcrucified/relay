@@ -8,7 +8,7 @@ import psutil
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 CONFIG = ROOT / "config.json"
-VERSION = "0.2.1"
+VERSION = "0.2.2"
 DEFAULT = {"device_name": "Dude", "allow_power": False, "apps": [], "allow_stop": []}
 MIME = {".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"application/javascript; charset=utf-8", ".webmanifest":"application/manifest+json", ".png":"image/png", ".woff2":"font/woff2"}
 
