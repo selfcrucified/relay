@@ -29,3 +29,5 @@ jobs:
       - run: python -m py_compile agent.py
       - run: node --check static/app.js
       - run: node --check static/sw.js
+      - run: python -m py_compile bridge.py
+      - run: node --test tests/worker.test.mjs

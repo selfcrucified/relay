@@ -18,7 +18,7 @@ $('refresh').addEventListener('click',()=>refresh(true));
 function toast(message){$('toast').hidden=false;text('toast',message);clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').hidden=true,3600)}
 async function api(path,body){
  if(!token)throw Error('Введите ключ подключения.');
- const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),7000);
+ const ctl=new AbortController();const timeout=setTimeout(()=>ctl.abort(),15000);
  try{
   const headers={'Authorization':'Bearer '+token}; if(body)headers['Content-Type']='application/json';
   const r=await fetch('/api/'+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,signal:ctl.signal,cache:'no-store'});

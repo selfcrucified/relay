@@ -3,3 +3,8 @@ config.json
 __pycache__/
 *.pem
 *.key
+
+bridge-config.json
+.dev.vars
+.wrangler/
+node_modules/
