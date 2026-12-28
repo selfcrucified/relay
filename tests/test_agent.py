@@ -45,8 +45,9 @@ class TestRelay(unittest.TestCase):
         for body in ({"action":"shell","command":"whoami"},{"action":"launch","id":"cmd"},{"action":"stop","pid":1,"started":0,"confirm":True},{"action":"stop","pid":1}):
             self.assertEqual(self.request("/api/action",True,body)[0],400)
     def test_pwa(self):
-        for p in ("/","/app.js","/style.css","/manifest.webmanifest","/sw.js","/icon-192.png","/icon-512.png"):
+        for p in ("/","/app.js","/style.css","/manifest.webmanifest","/sw.js","/icon-192.png","/icon-512.png","/inter.woff2"):
             self.assertEqual(self.request(p,False)[0],200)
+        self.assertEqual(self.request("/inter.woff2",False)[2]["Content-Type"],"font/woff2")
         for p in ("/config.json","/../config.json","/agent.py"):
             self.assertEqual(self.request(p,False)[0],404)
     def test_bad_json_shape(self):

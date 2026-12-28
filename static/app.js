@@ -28,13 +28,19 @@ async function api(path,body){
 function metric(key,value,meta){const num=pct(value);const node=$(key);node.textContent=num==null?'—':num;const small=document.createElement('small');small.textContent='%';node.append(small);$(key+'-bar').style.width=num==null?'0%':Math.min(100,Math.max(0,num))+'%';text(key+'-meta',meta)}
 function element(tag,klass,value){const el=document.createElement(tag);if(klass)el.className=klass;if(value!==undefined)el.textContent=value;return el}
 function empty(container,msg){container.replaceChildren(element('div','empty',msg))}
+function lineIcon(name){
+ const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg'),use=document.createElementNS(ns,'use');
+ svg.setAttribute('class','icon');svg.setAttribute('aria-hidden','true');use.setAttribute('href','#i-'+name);svg.append(use);return svg
+}
+function processIcon(name){const box=element('div','proc-icon');box.append(lineIcon(name));return box}
+function osLabel(value){if(!value)return 'Windows · нет связи';return value.replace(/^Windows-(\d+)-([\d.]+)(?:-SP\d+)?$/,'Windows $1 · $2')}
 function render(){
  const s=connected?snapshot:null;
  $('status-chip').classList.toggle('online',!!s);text('status-text',s?'Онлайн':'Офлайн');$('notice').hidden=!!s;
  $('notice').querySelector('strong').textContent=token?'Нет соединения с агентом':'Подключение не настроено';
- text('notice-copy',token?'Проверьте доступность компьютера и ключ.':'Введите ключ агента, чтобы получать данные с компьютера.');
- text('device-name',s?.device||'Dude');text('device-os',s?.os||'Windows · ожидает подключения');
- text('updated',s?'Обновлено '+new Date(s.at*1000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Нет данных');
+ text('notice-copy',token?'Проверьте доступность ПК и ключ.':'Введите ключ для связи с ПК.');
+ text('device-name',s?.device||'Dude');text('device-os',osLabel(s?.os));
+ text('updated',s?new Date(s.at*1000).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit',second:'2-digit'}):'Нет данных');
  metric('cpu',s?.cpu.percent,s?.cpu.cores?s.cpu.cores+' потоков':'Процессор');
  metric('ram',s?.ram.percent,s?gb(s.ram.used)+' / '+gb(s.ram.total):'Оперативная память');
  metric('gpu',s?.gpu?.percent,s?.gpu?s.gpu.temperature+' °C · '+s.gpu.name:'Нет данных');
@@ -50,7 +56,7 @@ function renderProcesses(){
  const list=processes.filter(p=>p.name.toLowerCase().includes(q)||String(p.pid).includes(q)).sort((a,b)=>sort==='name'?a.name.localeCompare(b.name):b[sort]-a[sort]);
  text('process-count',list.length+' из '+processes.length+' процессов');container.replaceChildren();
  if(!list.length){empty(container,'Ничего не найдено');return}
- for(const p of list.slice(0,200)){const row=element('div','list-row'),main=element('div','list-main'),numbers=element('div','list-numbers',p.cpu.toFixed(1)+'%');main.append(element('strong','',p.name),element('div','','PID '+p.pid));numbers.append(element('small','',Math.round(p.ram/1024**2)+' МБ'));row.append(element('div','proc-icon','▥'),main,numbers);
+ for(const p of list.slice(0,200)){const row=element('div','list-row'),main=element('div','list-main'),numbers=element('div','list-numbers',p.cpu.toFixed(1)+'%');main.append(element('strong','',p.name),element('div','','PID '+p.pid));numbers.append(element('small','',Math.round(p.ram/1024**2)+' МБ'));row.append(processIcon('cpu'),main,numbers);
  if(p.stoppable){const button=element('button','mini','Стоп');button.addEventListener('click',()=>confirmAction('Завершить '+p.name+'?', 'Несохранённые данные могут быть потеряны.',{action:'stop',pid:p.pid,started:p.started,confirm:true}));row.append(button)}
  container.append(row)}
 }
@@ -59,7 +65,7 @@ function renderControl(){
  const enabled=connected&&snapshot?.power_enabled;document.querySelectorAll('[data-action]').forEach(b=>b.disabled=!enabled);
  text('power-hint',!connected?'Команды недоступны без подключения.':enabled?'Выключение и перезагрузка выполняются с задержкой 30 секунд.':'Управление питанием выключено в настройках агента.');
  const appList=$('app-list');appList.replaceChildren();
- if(!connected||!apps.length)empty(appList,connected?'Нет разрешённых приложений':'Нет подключения');else for(const a of apps){const row=element('div','list-row'),main=element('div','list-main'),button=element('button','mini','Запуск');main.append(element('strong','',a.name));button.addEventListener('click',()=>execute({action:'launch',id:a.id}));row.append(element('div','proc-icon','▣'),main,button);appList.append(row)}
+ if(!connected||!apps.length)empty(appList,connected?'Нет разрешённых приложений':'Нет подключения');else for(const a of apps){const row=element('div','list-row'),main=element('div','list-main'),button=element('button','mini','Запуск');main.append(element('strong','',a.name));button.addEventListener('click',()=>execute({action:'launch',id:a.id}));row.append(processIcon('app'),main,button);appList.append(row)}
  const eventList=$('event-list');eventList.replaceChildren();if(!connected||!events.length)empty(eventList,connected?'Пока пусто':'Нет подключения');else for(const e of events){const row=element('div','list-row'),main=element('div','list-main');main.append(element('strong','',e.result),element('div','',new Date(e.at*1000).toLocaleString('ru-RU')));row.append(main);eventList.append(row)}
 }
 async function refresh(manual=false){

@@ -37,6 +37,7 @@ test('static shell protected by CSP, no config leak',async()=>{
  const shell=await worker.fetch(request('/',''),env);
  assert.equal(shell.status,200);assert.ok(shell.headers.get('Content-Security-Policy').includes("frame-ancestors 'none'"));
  assert.equal((await worker.fetch(request('/config.json',''),env)).status,404);
+ assert.equal((await worker.fetch(request('/inter.woff2',''),env)).status,200);
 });
 test('broker returns offline, forwards one request, discards foreign socket response',async()=>{
  let sockets=[];

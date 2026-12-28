@@ -68,7 +68,7 @@ export default {
       return env.RELAY_BROKER.get(env.RELAY_BROKER.idFromName('primary')).fetch(internal);
     }
     if(request.method!=='GET'&&request.method!=='HEAD')return json(405,{error:'Method not allowed'});
-    if(!['/','/index.html','/app.js','/style.css','/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png'].includes(url.pathname))return json(404,{error:'Not found'});
+    if(!['/','/index.html','/app.js','/style.css','/manifest.webmanifest','/sw.js','/icon-192.png','/icon-512.png','/inter.woff2'].includes(url.pathname))return json(404,{error:'Not found'});
     return securityHeaders(await env.ASSETS.fetch(request));
   }
 };
