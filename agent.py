@@ -13,7 +13,7 @@ VERSION = "0.3.1"
 HISTORY_INTERVAL = 10
 HISTORY_WINDOW = 3600
 STATUS_MAX_AGE = 20
-DEFAULT = {"device_name": "Dude", "allow_power": False, "apps": [], "allow_stop": []}
+DEFAULT = {"device_name": "Dude", "allow_power": False, "allow_close_apps": False, "apps": [], "allow_stop": []}
 MIME = {".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"application/javascript; charset=utf-8", ".webmanifest":"application/manifest+json", ".png":"image/png", ".woff2":"font/woff2"}
 
 def load_config(path=CONFIG):
@@ -131,12 +131,14 @@ def visible_windows():
         raise ctypes.WinError(ctypes.get_last_error())
     return rows
 
+SYSTEM_WINDOW_PROCESSES = {"textinputhost.exe","shellexperiencehost.exe","startmenuexperiencehost.exe","searchhost.exe"}
+
 def running_apps(windows, processes):
     by_pid = {p["pid"]: p for p in processes}
     groups = {}
     for _, pid, title in windows:
         p = by_pid.get(pid)
-        if not p or not p.get("started") or p["name"].casefold() in {"textinputhost.exe","shellexperiencehost.exe","startmenuexperiencehost.exe","searchhost.exe"}:
+        if not p or not p.get("started") or p["name"].casefold() in SYSTEM_WINDOW_PROCESSES:
             continue
         if pid not in groups:
             groups[pid] = {k:p[k] for k in ("pid","name","cpu","ram","started")}
@@ -151,8 +153,12 @@ def close_app(pid, started):
         raise ValueError("Закрытие окон доступно только в Windows.")
     if type(pid) is not int or pid <= 4 or pid == os.getpid():
         raise ValueError("Недопустимый PID.")
+    if finite(started) is None:
+        raise ValueError("Недопустимое время запуска.")
     p = psutil.Process(pid)
-    if abs(p.create_time() - float(started)) > 0.01:
+    if p.name().casefold() in SYSTEM_WINDOW_PROCESSES:
+        raise ValueError("Системное окно нельзя закрыть.")
+    if abs(p.create_time() - started) > 0.01:
         raise ValueError("Приложение уже изменилось.")
     windows = [hwnd for hwnd, owner, _ in visible_windows() if owner == pid]
     if not windows:
@@ -215,7 +221,7 @@ class State:
             opened=running_apps(visible_windows(), procs)
         except OSError:
             opened=None
-        s={"running_apps":opened,"device":self.cfg["device_name"],"host":platform.node(),"os":platform.platform(),"version":VERSION,"at":int(time.time()),"uptime":int(time.time()-psutil.boot_time()),"cpu":{"percent":cpu,"cores":psutil.cpu_count()},"ram":{"total":mem.total,"used":mem.total-mem.available,"percent":mem.percent},"gpu":run_gpu(),"disks":disks,"network":{"download":down,"upload":up,"interfaces":active,"vpn_interfaces":vpn},"power_enabled":bool(self.cfg["allow_power"] and os.name=="nt")}
+        s={"running_apps":opened,"close_apps_enabled":bool(self.cfg["allow_close_apps"] and os.name=="nt"),"device":self.cfg["device_name"],"host":platform.node(),"os":platform.platform(),"version":VERSION,"at":int(time.time()),"uptime":int(time.time()-psutil.boot_time()),"cpu":{"percent":cpu,"cores":psutil.cpu_count()},"ram":{"total":mem.total,"used":mem.total-mem.available,"percent":mem.percent},"gpu":run_gpu(),"disks":disks,"network":{"download":down,"upload":up,"interfaces":active,"vpn_interfaces":vpn},"power_enabled":bool(self.cfg["allow_power"] and os.name=="nt")}
         with self.lock:
             self.snapshot=s
             self.last_sample=time.monotonic()
@@ -252,6 +258,7 @@ class State:
             p.terminate()
             return f"Отправлено завершение: {name}"
         if action=="close_app":
+            if not self.cfg["allow_close_apps"]: raise ValueError("Закрытие приложений отключено.")
             if body.get("confirm") is not True: raise ValueError("Подтверждение обязательно.")
             return close_app(body["pid"],body["started"])
         if action in ("shutdown","restart","lock"):

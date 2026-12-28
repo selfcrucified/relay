@@ -71,10 +71,12 @@ class TestRelay(unittest.TestCase):
         self.assertEqual(apps[0]["windows"],["Tab A","Tab B"])
         self.assertEqual(apps[0]["pid"],10)
     def test_close_confirmation(self):
+        state=agent.State({**self.cfg,"allow_close_apps":True})
         with patch("agent.close_app",return_value="ok") as close:
-            self.assertEqual(self.request("/api/action",True,{"action":"close_app","pid":123,"started":5})[0],400)
+            self.assertEqual(self.request("/api/action",True,{"action":"close_app","pid":123,"started":5,"confirm":True})[0],400)
+            with self.assertRaises(ValueError):state.action({"action":"close_app","pid":123,"started":5})
             close.assert_not_called()
-            self.assertEqual(self.request("/api/action",True,{"action":"close_app","pid":123,"started":5,"confirm":True})[0],200)
+            self.assertEqual(state.action({"action":"close_app","pid":123,"started":5,"confirm":True}),"ok")
             close.assert_called_once_with(123,5)
     @unittest.skipUnless(os.name=="nt","Windows power commands")
     def test_power_commands_mocked(self):

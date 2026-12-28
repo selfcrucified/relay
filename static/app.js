@@ -119,7 +119,7 @@ function renderRunningApps(){
   main.append(element('strong','',a.name),element('div','app-window-title',a.windows.join(' · ')));
   numbers.append(element('small','',Math.round(a.ram/1024**2)+' МБ'));
   const button=element('button','mini','Закрыть');button.addEventListener('click',()=>confirmAction('Закрыть '+a.name+'?','Windows предложит сохранить изменения, если приложение это поддерживает.',{action:'close_app',pid:a.pid,started:a.started,confirm:true}));
-  row.append(processIcon('app'),main,numbers,button);container.append(row);
+  row.append(processIcon('app'),main,numbers);if(snapshot?.close_apps_enabled)row.append(button);container.append(row);
  }
 }
 $('running-search').addEventListener('input',renderRunningApps);
