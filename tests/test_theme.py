@@ -36,6 +36,6 @@ class ThemeTests(unittest.TestCase):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn('content="#050505"', html)
         self.assertIn('class="wordmark-caret"', html)
-        manifest = json.loads((STATIC / "manifest.webmanifest").read_text())
+        manifest = json.loads((STATIC / "manifest.webmanifest").read_text(encoding="utf-8"))
         self.assertEqual(manifest["theme_color"], "#050505")
         self.assertEqual(manifest["background_color"], "#050505")
