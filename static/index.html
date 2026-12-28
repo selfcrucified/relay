@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="stylesheet" href="/style.css">
+<title>RELAY — HX Bureau</title>
+</head>
+<body>
+<div class="shell">
+<header class="topbar"><div class="brand"><div class="wordmark">RELAY<span>.</span></div><div class="brand-sub">HX Bureau</div></div><button id="refresh" class="icon-btn" aria-label="Обновить">&#x21bb;</button></header>
+<main>
+<section id="overview" class="view active">
+<div class="device card"><div class="device-avatar">D<span>.</span></div><div class="device-info"><div class="eyebrow">УСТРОЙСТВО</div><h1 id="device-name">Dude</h1><p id="device-os">Windows · ожидает подключения</p></div><div id="status-chip" class="chip"><i></i><span id="status-text">Офлайн</span></div></div>
+<div class="notice" id="notice"><div><strong>Подключение не настроено</strong><p id="notice-copy">Введите ключ агента, чтобы получать данные с компьютера.</p></div><button id="go-settings" class="small-cta">Подключить</button></div>
+<div class="section-title"><h2>Система</h2><span id="updated">Нет данных</span></div>
+<div class="metrics">
+ <article class="card metric"><div class="metric-head"><span>CPU</span><span class="tiny-icon">▥</span></div><div class="metric-value" id="cpu">—<small>%</small></div><div class="track"><div id="cpu-bar"></div></div><div class="meta" id="cpu-meta">Процессор</div></article>
+ <article class="card metric"><div class="metric-head"><span>RAM</span><span class="tiny-icon">▤</span></div><div class="metric-value" id="ram">—<small>%</small></div><div class="track"><div id="ram-bar"></div></div><div class="meta" id="ram-meta">Оперативная память</div></article>
+ <article class="card metric"><div class="metric-head"><span>GPU</span><span class="tiny-icon">◈</span></div><div class="metric-value" id="gpu">—<small>%</small></div><div class="track"><div id="gpu-bar"></div></div><div class="meta" id="gpu-meta">Нет данных</div></article>
+ <article class="card metric"><div class="metric-head"><span>VRAM</span><span class="tiny-icon">▣</span></div><div class="metric-value" id="vram">—<small>%</small></div><div class="track"><div id="vram-bar"></div></div><div class="meta" id="vram-meta">Видеопамять</div></article>
+</div>
+<div class="section-title"><h2>Сеть</h2><span id="vpn-status">VPN: неизвестно</span></div>
+<div class="card net"><div><div class="meta">↓ Входящий</div><div class="net-value" id="down">—</div></div><div><div class="meta">↑ Исходящий</div><div class="net-value" id="up">—</div></div></div>
+<div class="section-title"><h2>Накопители</h2><span id="uptime">Аптайм: —</span></div>
+<div id="disks" class="card empty">Данные появятся после подключения</div>
+</section>
+<section id="processes" class="view">
+<div class="page-heading"><h1>Процессы</h1><p id="process-count">Нет данных</p></div>
+<div class="tools"><input type="search" id="process-search" placeholder="Поиск по имени или PID" aria-label="Поиск процессов"><select id="sort"><option value="cpu">CPU</option><option value="ram">RAM</option><option value="name">Имя</option></select></div>
+<div class="card list" id="process-list"><div class="empty">Подключите агент</div></div>
+</section>
+<section id="control" class="view">
+<div class="page-heading"><h1>Управление</h1><p>Команды выполняются на подключённом ПК</p></div>
+<div class="section-title"><h2>Питание</h2></div>
+<div class="action-grid"><button class="card action" data-action="lock" disabled><strong>⊙</strong>Заблокировать</button><button class="card action" data-action="restart" disabled><strong>↻</strong>Перезагрузить</button><button class="card action danger" data-action="shutdown" disabled><strong>⏻</strong>Выключить</button><button class="card action" data-action="cancel_power" disabled><strong>×</strong>Отменить</button></div>
+<p class="hint" id="power-hint">Управление питанием выключено в настройках агента.</p>
+<div class="section-title"><h2>Приложения</h2></div>
+<div class="card list" id="app-list"><div class="empty">Нет разрешённых приложений</div></div>
+<div class="section-title"><h2>Журнал команд</h2></div>
+<div class="card list" id="event-list"><div class="empty">Пока пусто</div></div>
+</section>
+<section id="settings" class="view">
+<div class="page-heading"><h1>Настройки</h1><p>Связь с агентом RELAY</p></div>
+<div class="card settings-card"><label for="token">Ключ подключения</label><input id="token" type="password" placeholder="Ключ из config.json" autocomplete="off" spellcheck="false"><label class="check"><input id="remember" type="checkbox" checked> Запомнить на этом устройстве</label><button class="primary" id="connect">Подключиться</button><button class="secondary" id="disconnect">Забыть ключ</button><p class="hint" id="connection-info">Ключ хранится только на этом устройстве и передаётся агенту по текущему соединению.</p></div>
+<div class="section-title"><h2>Установка на iPhone</h2></div>
+<div class="card settings-card"><p>Откройте RELAY в Safari через доверенный HTTPS. В меню «Поделиться» выберите «На экран Домой».</p><div id="secure-info" class="hint"></div></div>
+<div class="version"><span>RELAY 0.1.0</span><span>HX Bureau</span></div>
+</section>
+</main>
+<nav class="nav" aria-label="Навигация"><button data-view="overview" class="selected"><span>▦</span>Обзор</button><button data-view="processes"><span>▤</span>Процессы</button><button data-view="control"><span>⏻</span>Управление</button><button data-view="settings"><span>⚙</span>Настройки</button></nav>
+</div>
+<div id="toast" role="status" hidden></div>
+<dialog id="confirm-dialog"><h2 id="confirm-title">Подтвердите действие</h2><p id="confirm-message"></p><div class="dialog-actions"><button class="secondary" id="cancel-confirm">Отмена</button><button class="primary" id="accept-confirm">Выполнить</button></div></dialog>
+<script src="/app.js" defer></script>
+</body></html>
