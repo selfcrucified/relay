@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 CONFIG = ROOT / "bridge-config.json"
 LOCAL_CONFIG = ROOT / "config.json"
-GET_PATHS = frozenset(("/api/status", "/api/processes", "/api/apps", "/api/events"))
+GET_PATHS = frozenset(("/api/status", "/api/processes", "/api/apps", "/api/events", "/api/history"))
 MAX_REQUEST = 4096
 MAX_RESPONSE = 2 * 1024 * 1024
 ID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", re.I)

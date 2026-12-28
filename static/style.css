@@ -223,6 +223,23 @@ dialog[open]::backdrop { animation: fadeIn .2s ease-out }
   .primary:not(:disabled):hover, .small-cta:not(:disabled):hover { background-color: var(--hx-red-deep-hover) }
   .nav button.selected:hover { background-color: var(--hx-selected) }
 }
+/* Monitoring history uses the existing HX Noire design tokens. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
+.connection-detail { color: var(--muted); font-size: 11px; margin: 8px 0 0; line-height: 1.4; font-variant-numeric: tabular-nums }
+.history-card { padding: 12px; }
+.history-tools { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,106px); gap: 8px; }
+.history-tools select { width: 100%; }
+.history-values { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin: 14px 0; }
+.history-values > div { min-width: 0; }
+.history-values span { display: block; color: var(--muted); font-size: 10px; margin-bottom: 5px; }
+.history-values strong { display: block; font-size: clamp(12px,3.8vw,17px); font-weight: 650; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -.3px; }
+.history-plot { display: grid; grid-template-columns: 58px minmax(0,1fr); gap: 8px; }
+.history-scale { color: var(--muted); display: flex; flex-direction: column; justify-content: space-between; align-items: flex-end; font-size: 10px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+#history-chart { display: block; width: 100%; height: 120px; overflow: hidden; }
+.history-grid { fill: none; stroke: var(--line); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.history-line { fill: none; stroke: var(--red); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.history-axis { display: flex; justify-content: space-between; margin: 6px 0 0 66px; color: var(--muted); font-size: 10px; font-variant-numeric: tabular-nums; }
+.history-foot { margin-top: 12px; color: var(--muted); font-size: 11px; line-height: 1.5; }
 @media (min-width: 650px) {
   :root { --page-pad: 24px; }
   .topbar { padding-top: 23px; padding-bottom: 23px; }

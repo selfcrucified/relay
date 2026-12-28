@@ -47,6 +47,7 @@
     <div class="device-info"><h1 id="device-name">Dude</h1><p id="device-os">Windows</p></div>
     <div id="status-chip" class="chip"><i></i><span id="status-text">Офлайн</span></div>
   </div>
+  <p class="connection-detail" id="connection-detail">Нет связи с агентом</p>
   <div class="notice" id="notice">
     <div class="notice-content"><strong>Подключение не настроено</strong><p id="notice-copy">Введите ключ подключения.</p></div>
     <button id="go-settings" class="small-cta">Подключить</button>
@@ -65,6 +66,32 @@
   </div>
   <div class="section-title"><h2>Накопители</h2><span id="uptime">Аптайм: —</span></div>
   <div id="disks" class="card"><div class="empty">Данные появятся после подключения</div></div>
+  <div class="section-title"><h2>История</h2><span id="history-status">Нет данных</span></div>
+  <div class="card history-card">
+    <div class="history-tools">
+      <label class="sr-only" for="history-metric">Показатель</label>
+      <select id="history-metric"><option value="cpu">CPU</option><option value="ram">RAM</option><option value="gpu">GPU</option><option value="vram">VRAM</option><option value="temperature">GPU · °C</option><option value="down">Входящий трафик</option><option value="up">Исходящий трафик</option></select>
+      <label class="sr-only" for="history-range">Период</label>
+      <select id="history-range"><option value="300">5 мин</option><option value="900">15 мин</option><option value="3600">1 час</option></select>
+    </div>
+    <div class="history-values" id="history-values" hidden>
+      <div><span>Последнее</span><strong id="history-last">—</strong></div>
+      <div><span>Среднее*</span><strong id="history-avg">—</strong></div>
+      <div><span>Макс.</span><strong id="history-max">—</strong></div>
+    </div>
+    <div id="history-plot" hidden>
+      <div class="history-plot">
+        <div class="history-scale"><span id="history-high">—</span><span id="history-mid">—</span><span id="history-low">0</span></div>
+        <svg id="history-chart" viewBox="0 0 300 120" preserveAspectRatio="none" role="img" aria-label="График нагрузки">
+          <path class="history-grid" d="M0 1H300 M0 60H300 M0 119H300"/>
+          <path class="history-line" id="history-line" d=""/>
+        </svg>
+      </div>
+      <div class="history-axis"><span id="history-start">—</span><span id="history-end">—</span></div>
+    </div>
+    <p id="history-empty" class="empty">История появится после подключения</p>
+    <p class="history-foot" id="history-foot">* По отсчётам раз в 10 секунд. История хранится в памяти ПК, до одного часа.</p>
+  </div>
 </section>
 <section id="processes" class="view">
   <div class="page-heading"><h1>Процессы</h1><p id="process-count">Нет данных</p></div>
@@ -96,7 +123,7 @@
   </div>
   <div class="section-title"><h2>Установка на iPhone</h2></div>
   <div class="card settings-card"><p>Откройте RELAY в Safari. В меню «Поделиться» выберите «На экран Домой».</p><div id="secure-info" class="hint"></div></div>
-  <div class="version"><span>RELAY 0.2.2</span><span>HX Bureau</span></div>
+  <div class="version"><span>RELAY 0.3.0</span><span>HX Bureau</span></div>
 </section>
 </main>
 <nav class="nav" aria-label="Навигация">

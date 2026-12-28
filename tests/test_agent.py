@@ -27,7 +27,7 @@ class TestRelay(unittest.TestCase):
             with urllib.request.urlopen(req,timeout=5) as r:return r.status,r.read(),r.headers
         except urllib.error.HTTPError as e:return e.code,e.read(),e.headers
     def test_auth_required(self):
-        for p in ("/api/status","/api/processes","/api/apps","/api/events"):
+        for p in ("/api/status","/api/processes","/api/apps","/api/events","/api/history"):
             self.assertEqual(self.request(p,False)[0],401)
         self.assertEqual(self.request("/api/action",False,{"action":"shutdown","confirm":True})[0],401)
     def test_status(self):
@@ -35,6 +35,24 @@ class TestRelay(unittest.TestCase):
         self.assertEqual(code,200);self.assertEqual(h["Cache-Control"],"no-store")
         self.assertIn("cpu",data);self.assertIn("ram",data);self.assertFalse(data["power_enabled"])
         self.assertEqual(data["device"],"Dude")
+    def test_history(self):
+        code,b,h=self.request("/api/history")
+        self.assertEqual(code,200)
+        self.assertEqual(h["Cache-Control"],"no-store")
+        history=json.loads(b)
+        self.assertEqual(history["interval"],10)
+        self.assertEqual(history["window"],3600)
+        self.assertTrue(history["points"])
+        self.assertIn("cpu",history["points"][0])
+    def test_stale_status(self):
+        with self.state.lock:
+            previous=self.state.last_sample
+            self.state.last_sample-=agent.STATUS_MAX_AGE+1
+        try:
+            self.assertEqual(self.request("/api/status")[0],503)
+        finally:
+            with self.state.lock:
+                self.state.last_sample=previous
     def test_processes(self):
         code,b,_=self.request("/api/processes")
         self.assertEqual(code,200);self.assertTrue(len(json.loads(b))>0)

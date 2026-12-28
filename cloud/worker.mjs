@@ -1,5 +1,5 @@
 // RELAY cloud bridge: authenticated request forwarding, no telemetry persistence.
-const GET_PATHS = new Set(['/api/status','/api/processes','/api/apps','/api/events']);
+const GET_PATHS = new Set(['/api/status','/api/processes','/api/apps','/api/events','/api/history']);
 const MAX_REQUEST = 4096;
 const MAX_RESPONSE = 2 * 1024 * 1024;
 const MAX_PENDING = 24;

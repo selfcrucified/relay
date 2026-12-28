@@ -32,6 +32,15 @@ test('allowlisted API only',async()=>{
  assert.equal(env.forwarded().path,'/api/action');
  assert.equal((await worker.fetch(request('/api/action',ui,{x:'x'.repeat(5000)}),env)).status,400);
 });
+test('history is authenticated and read-only',async()=>{
+ const env=environment();
+ assert.equal((await worker.fetch(request('/api/history',''),env)).status,401);
+ assert.equal((await worker.fetch(request('/api/history',agent),env)).status,401);
+ assert.equal((await worker.fetch(request('/api/history'),env)).status,200);
+ assert.deepEqual(env.forwarded(),{method:'GET',path:'/api/history',body:null});
+ assert.equal((await worker.fetch(request('/api/history?window=100'),env)).status,404);
+ assert.equal((await worker.fetch(request('/api/history',ui,{}),env)).status,404);
+});
 test('static shell protected by CSP, no config leak',async()=>{
  const env=environment();
  const shell=await worker.fetch(request('/',''),env);

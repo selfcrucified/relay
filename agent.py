@@ -1,6 +1,7 @@
 """RELAY: same-origin local PWA and restricted Windows control agent."""
 from __future__ import annotations
-import argparse, hmac, json, os, platform, secrets, ssl, subprocess, threading, time
+import argparse, hmac, json, math, os, platform, secrets, ssl, subprocess, threading, time
+from collections import deque
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import psutil
@@ -8,7 +9,10 @@ import psutil
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 CONFIG = ROOT / "config.json"
-VERSION = "0.2.2"
+VERSION = "0.3.0"
+HISTORY_INTERVAL = 10
+HISTORY_WINDOW = 3600
+STATUS_MAX_AGE = 20
 DEFAULT = {"device_name": "Dude", "allow_power": False, "apps": [], "allow_stop": []}
 MIME = {".html":"text/html; charset=utf-8", ".css":"text/css; charset=utf-8", ".js":"application/javascript; charset=utf-8", ".webmanifest":"application/manifest+json", ".png":"image/png", ".woff2":"font/woff2"}
 
@@ -32,11 +36,60 @@ def run_gpu():
         return {"name":name,"percent":float(load),"temperature":float(temp),"memory_used":float(used)*1024**2,"memory_total":float(total)*1024**2}
     except (OSError,ValueError,IndexError,subprocess.SubprocessError): return None
 
+def finite(value, maximum=None):
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) or value < 0:
+        return None
+    if maximum is not None and value > maximum:
+        return None
+    return round(value, 2)
+
+class TelemetryHistory:
+    """Bounded, RAM-only history; timestamps follow the PC clock."""
+    def __init__(self):
+        self.items = deque(maxlen=HISTORY_WINDOW // HISTORY_INTERVAL + 1)
+        self.last = None
+
+    def prune(self, now):
+        while self.items and now - self.items[0][0] > HISTORY_WINDOW:
+            self.items.popleft()
+
+    def record(self, snapshot, now):
+        self.prune(now)
+        if self.items and snapshot["at"] < self.items[-1][1]["at"]:
+            # Clock correction: don't produce backwards-moving charts.
+            self.items.clear()
+            self.last = None
+        if self.last is not None and now - self.last < HISTORY_INTERVAL:
+            return
+        gpu = snapshot.get("gpu") or {}
+        total = finite(gpu.get("memory_total"))
+        used = finite(gpu.get("memory_used"))
+        vram = used / total * 100 if total and used is not None else None
+        point = {
+            "at": snapshot["at"],
+            "cpu": finite(snapshot["cpu"].get("percent"), 100),
+            "ram": finite(snapshot["ram"].get("percent"), 100),
+            "gpu": finite(gpu.get("percent"), 100),
+            "vram": finite(vram, 100),
+            "temperature": finite(gpu.get("temperature")),
+            "down": finite(snapshot["network"].get("download")),
+            "up": finite(snapshot["network"].get("upload")),
+        }
+        self.items.append((now, point))
+        self.last = now
+
+    def export(self, now):
+        self.prune(now)
+        return {"interval": HISTORY_INTERVAL, "window": HISTORY_WINDOW,
+                "points": [point for _, point in self.items]}
+
 class State:
     def __init__(self,cfg):
         self.cfg=cfg
         self.lock=threading.Lock()
         self.snapshot=None
+        self.last_sample=None
+        self.history=TelemetryHistory()
         self.processes=[]
         self.last_net=None
         self.events=[]
@@ -71,6 +124,8 @@ class State:
         s={"device":self.cfg["device_name"],"host":platform.node(),"os":platform.platform(),"version":VERSION,"at":int(time.time()),"uptime":int(time.time()-psutil.boot_time()),"cpu":{"percent":cpu,"cores":psutil.cpu_count()},"ram":{"total":mem.total,"used":mem.total-mem.available,"percent":mem.percent},"gpu":run_gpu(),"disks":disks,"network":{"download":down,"upload":up,"interfaces":active,"vpn_interfaces":vpn},"power_enabled":bool(self.cfg["allow_power"] and os.name=="nt")}
         with self.lock:
             self.snapshot=s
+            self.last_sample=time.monotonic()
+            self.history.record(s, self.last_sample)
             self.processes=sorted(procs,key=lambda x:(x["cpu"],x["ram"]),reverse=True)
     def loop(self):
         while not self.stop.is_set():
@@ -138,7 +193,13 @@ class Handler(BaseHTTPRequestHandler):
             if not self.auth(): return self.json(401,{"error":"Нужен корректный ключ подключения."})
             s=self.server.state
             with s.lock:
-                result={"/api/status":s.snapshot,"/api/processes":s.processes,"/api/apps":s.apps(),"/api/events":s.events}.get(route)
+                now=time.monotonic()
+                if route=="/api/history":
+                    result=s.history.export(now)
+                elif route=="/api/status":
+                    result=s.snapshot if s.last_sample is not None and now-s.last_sample <= STATUS_MAX_AGE else None
+                else:
+                    result={"/api/processes":s.processes,"/api/apps":s.apps(),"/api/events":s.events}.get(route)
             if result is None: return self.json(503 if route=="/api/status" else 404,{"error":"Данные пока недоступны."})
             return self.json(200,result)
         name="index.html" if route=="/" else route.lstrip("/")

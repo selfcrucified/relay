@@ -22,6 +22,11 @@ class BridgeTests(unittest.TestCase):
         self.assertEqual(r,{"id":ID,"status":200,"data":{"ok":True}})
         q=self.opener.calls[0];self.assertEqual(q.full_url,"http://127.0.0.1:8766/api/status")
         self.assertEqual(q.get_header("Authorization"),"Bearer local-secret")
+    def test_history_read_only(self):
+        self.assertEqual(self.bridge.forward(self.msg("GET","/api/history"))["status"],200)
+        self.assertEqual(self.opener.calls[-1].full_url,"http://127.0.0.1:8766/api/history")
+        self.assertEqual(self.bridge.forward(self.msg("POST","/api/history",{}))["status"],404)
+        self.assertEqual(self.bridge.forward(self.msg("GET","/api/history?limit=1"))["status"],404)
     def test_allowed_action(self):
         r=self.bridge.forward(self.msg("POST","/api/action",{"action":"lock","confirm":True}))
         self.assertEqual(r["status"],200)
