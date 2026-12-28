@@ -1,4 +1,5 @@
-import json, tempfile, threading, unittest, urllib.request, urllib.error, sys
+import json, tempfile, threading, unittest, urllib.request, urllib.error, sys, os
+from unittest.mock import patch
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import agent
@@ -33,7 +34,7 @@ class TestRelay(unittest.TestCase):
     def test_status(self):
         code,b,h=self.request("/api/status");data=json.loads(b)
         self.assertEqual(code,200);self.assertEqual(h["Cache-Control"],"no-store")
-        self.assertIn("cpu",data);self.assertIn("ram",data);self.assertFalse(data["power_enabled"])
+        self.assertIn("running_apps",data);self.assertIn("cpu",data);self.assertIn("ram",data);self.assertFalse(data["power_enabled"])
         self.assertEqual(data["device"],"Dude")
     def test_history(self):
         code,b,h=self.request("/api/history")
@@ -62,6 +63,29 @@ class TestRelay(unittest.TestCase):
     def test_arbitrary_commands_denied(self):
         for body in ({"action":"shell","command":"whoami"},{"action":"launch","id":"cmd"},{"action":"stop","pid":1,"started":0,"confirm":True},{"action":"stop","pid":1}):
             self.assertEqual(self.request("/api/action",True,body)[0],400)
+    def test_running_apps_group_by_pid(self):
+        processes=[{"pid":10,"name":"browser.exe","cpu":1.0,"ram":123,"started":5.0},
+                   {"pid":11,"name":"background.exe","cpu":0.0,"ram":12,"started":6.0}]
+        apps=agent.running_apps([(100,10,"Tab A"),(101,10,"Tab B"),(102,10,"Tab A"),(103,99,"Gone")],processes)
+        self.assertEqual(len(apps),1)
+        self.assertEqual(apps[0]["windows"],["Tab A","Tab B"])
+        self.assertEqual(apps[0]["pid"],10)
+    def test_close_confirmation(self):
+        with patch("agent.close_app",return_value="ok") as close:
+            self.assertEqual(self.request("/api/action",True,{"action":"close_app","pid":123,"started":5})[0],400)
+            close.assert_not_called()
+            self.assertEqual(self.request("/api/action",True,{"action":"close_app","pid":123,"started":5,"confirm":True})[0],200)
+            close.assert_called_once_with(123,5)
+    @unittest.skipUnless(os.name=="nt","Windows power commands")
+    def test_power_commands_mocked(self):
+        state=agent.State({**self.cfg,"allow_power":True})
+        with patch("agent.subprocess.run") as run:
+            for action,flag in (("shutdown","/s"),("restart","/r")):
+                with self.assertRaises(ValueError):state.action({"action":action})
+                state.action({"action":action,"confirm":True})
+                self.assertEqual(run.call_args.args[0][1:],[flag,"/t","30"])
+            state.action({"action":"cancel_power"})
+            self.assertEqual(run.call_args.args[0][1:],["/a"])
     def test_pwa(self):
         for p in ("/","/app.js","/style.css","/manifest.webmanifest","/sw.js","/icon-192.png","/icon-512.png","/inter.woff2"):
             self.assertEqual(self.request(p,False)[0],200)

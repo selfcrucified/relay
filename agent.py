@@ -9,7 +9,7 @@ import psutil
 ROOT = Path(__file__).resolve().parent
 STATIC = ROOT / "static"
 CONFIG = ROOT / "config.json"
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 HISTORY_INTERVAL = 10
 HISTORY_WINDOW = 3600
 STATUS_MAX_AGE = 20
@@ -83,6 +83,96 @@ class TelemetryHistory:
         return {"interval": HISTORY_INTERVAL, "window": HISTORY_WINDOW,
                 "points": [point for _, point in self.items]}
 
+def visible_windows():
+    """Top-level user windows from the agent's interactive Windows session."""
+    if os.name != "nt":
+        return []
+    import ctypes
+    from ctypes import wintypes
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    user.EnumWindows.argtypes = [callback_type, wintypes.LPARAM]
+    user.EnumWindows.restype = wintypes.BOOL
+    user.IsWindowVisible.argtypes = [wintypes.HWND]
+    user.GetWindow.argtypes = [wintypes.HWND, wintypes.UINT]
+    user.GetWindow.restype = wintypes.HWND
+    user.GetWindowLongW.argtypes = [wintypes.HWND, ctypes.c_int]
+    user.GetWindowTextLengthW.argtypes = [wintypes.HWND]
+    user.GetWindowTextW.argtypes = [wintypes.HWND, wintypes.LPWSTR, ctypes.c_int]
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.GetShellWindow.restype = wintypes.HWND
+    shell = user.GetShellWindow()
+    dwm = ctypes.WinDLL("dwmapi")
+    dwm.DwmGetWindowAttribute.argtypes = [wintypes.HWND,wintypes.DWORD,ctypes.c_void_p,wintypes.DWORD]
+    dwm.DwmGetWindowAttribute.restype = ctypes.c_long
+    rows = []
+
+    @callback_type
+    def visit(hwnd, _):
+        if hwnd == shell or not user.IsWindowVisible(hwnd) or user.GetWindow(hwnd, 4):
+            return True
+        if user.GetWindowLongW(hwnd, -20) & 0x80:
+            return True
+        cloaked = wintypes.DWORD()
+        if dwm.DwmGetWindowAttribute(hwnd,14,ctypes.byref(cloaked),ctypes.sizeof(cloaked)) == 0 and cloaked.value:
+            return True
+        size = min(user.GetWindowTextLengthW(hwnd), 512)
+        if size <= 0:
+            return True
+        title = ctypes.create_unicode_buffer(size + 1)
+        user.GetWindowTextW(hwnd, title, size + 1)
+        pid = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+        if pid.value > 4 and pid.value != os.getpid() and title.value.strip():
+            rows.append((int(hwnd), pid.value, title.value.strip()))
+        return True
+
+    if not user.EnumWindows(visit, 0):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return rows
+
+def running_apps(windows, processes):
+    by_pid = {p["pid"]: p for p in processes}
+    groups = {}
+    for _, pid, title in windows:
+        p = by_pid.get(pid)
+        if not p or not p.get("started") or p["name"].casefold() in {"textinputhost.exe","shellexperiencehost.exe","startmenuexperiencehost.exe","searchhost.exe"}:
+            continue
+        if pid not in groups:
+            groups[pid] = {k:p[k] for k in ("pid","name","cpu","ram","started")}
+            groups[pid]["windows"] = []
+        if title not in groups[pid]["windows"]:
+            groups[pid]["windows"].append(title)
+    return sorted(groups.values(), key=lambda p:(p["name"].casefold(),p["pid"]))
+
+def close_app(pid, started):
+    """Ask the current user app to close, without terminating its process."""
+    if os.name != "nt":
+        raise ValueError("Закрытие окон доступно только в Windows.")
+    if type(pid) is not int or pid <= 4 or pid == os.getpid():
+        raise ValueError("Недопустимый PID.")
+    p = psutil.Process(pid)
+    if abs(p.create_time() - float(started)) > 0.01:
+        raise ValueError("Приложение уже изменилось.")
+    windows = [hwnd for hwnd, owner, _ in visible_windows() if owner == pid]
+    if not windows:
+        raise ValueError("У приложения больше нет открытых окон.")
+    import ctypes
+    from ctypes import wintypes
+    user = ctypes.WinDLL("user32", use_last_error=True)
+    user.GetWindowThreadProcessId.argtypes = [wintypes.HWND, ctypes.POINTER(wintypes.DWORD)]
+    user.PostMessageW.argtypes = [wintypes.HWND, wintypes.UINT, wintypes.WPARAM, wintypes.LPARAM]
+    user.PostMessageW.restype = wintypes.BOOL
+    sent = 0
+    for hwnd in windows:
+        owner = wintypes.DWORD()
+        user.GetWindowThreadProcessId(hwnd, ctypes.byref(owner))
+        if owner.value == pid and abs(p.create_time() - float(started)) <= 0.01:
+            sent += bool(user.PostMessageW(hwnd, 0x0010, 0, 0))
+    if not sent:
+        raise OSError("Windows не приняла запрос закрытия окна.")
+    return f"Запрос закрытия: {p.name()} ({sent})"
+
 class State:
     def __init__(self,cfg):
         self.cfg=cfg
@@ -121,7 +211,11 @@ class State:
                 i=p.info
                 procs.append({"pid":i["pid"],"name":i["name"] or "—","cpu":round(i["cpu_percent"] or 0,1),"ram":i["memory_info"].rss if i["memory_info"] else 0,"started":i["create_time"],"stoppable":(i["name"] or "").lower() in allowed and i["pid"]!=os.getpid()})
             except (psutil.Error,KeyError): pass
-        s={"device":self.cfg["device_name"],"host":platform.node(),"os":platform.platform(),"version":VERSION,"at":int(time.time()),"uptime":int(time.time()-psutil.boot_time()),"cpu":{"percent":cpu,"cores":psutil.cpu_count()},"ram":{"total":mem.total,"used":mem.total-mem.available,"percent":mem.percent},"gpu":run_gpu(),"disks":disks,"network":{"download":down,"upload":up,"interfaces":active,"vpn_interfaces":vpn},"power_enabled":bool(self.cfg["allow_power"] and os.name=="nt")}
+        try:
+            opened=running_apps(visible_windows(), procs)
+        except OSError:
+            opened=None
+        s={"running_apps":opened,"device":self.cfg["device_name"],"host":platform.node(),"os":platform.platform(),"version":VERSION,"at":int(time.time()),"uptime":int(time.time()-psutil.boot_time()),"cpu":{"percent":cpu,"cores":psutil.cpu_count()},"ram":{"total":mem.total,"used":mem.total-mem.available,"percent":mem.percent},"gpu":run_gpu(),"disks":disks,"network":{"download":down,"upload":up,"interfaces":active,"vpn_interfaces":vpn},"power_enabled":bool(self.cfg["allow_power"] and os.name=="nt")}
         with self.lock:
             self.snapshot=s
             self.last_sample=time.monotonic()
@@ -157,6 +251,9 @@ class State:
             name=p.name()
             p.terminate()
             return f"Отправлено завершение: {name}"
+        if action=="close_app":
+            if body.get("confirm") is not True: raise ValueError("Подтверждение обязательно.")
+            return close_app(body["pid"],body["started"])
         if action in ("shutdown","restart","lock"):
             if not self.cfg["allow_power"] or os.name!="nt": raise ValueError("Управление питанием отключено в агенте.")
             if body.get("confirm") is not True: raise ValueError("Подтверждение обязательно.")

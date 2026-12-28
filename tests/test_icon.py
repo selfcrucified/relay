@@ -44,4 +44,4 @@ class IconTest(unittest.TestCase):
         html = (STATIC / "index.html").read_text(encoding="utf-8")
         self.assertIn('rel="icon" type="image/png" sizes="192x192" href="/icon-192.png"', html)
         self.assertIn('rel="apple-touch-icon" sizes="192x192" href="/icon-192.png"', html)
-        self.assertIn("relay-shell-0.3.0", (STATIC / "sw.js").read_text(encoding="utf-8"))
+        self.assertIn("relay-shell-0.3.1", (STATIC / "sw.js").read_text(encoding="utf-8"))

@@ -56,7 +56,7 @@ function switchView(name){
  view=name;document.querySelectorAll('.view').forEach(el=>el.classList.toggle('active',el.id===name));
  document.querySelectorAll('.nav button').forEach(el=>{el.classList.toggle('selected',el.dataset.view===name);el.setAttribute('aria-current',el.dataset.view===name?'page':'false')});
  window.scrollTo(0,0);
- if(name==='processes') renderProcesses();if(name==='control')renderControl();if(name==='overview'){renderHistory();refreshHistoryOnReturn()}
+ if(name==='running-apps') renderRunningApps();if(name==='processes') renderProcesses();if(name==='control')renderControl();if(name==='overview'){renderHistory();refreshHistoryOnReturn()}
 }
 document.querySelectorAll('.nav button').forEach(b=>b.addEventListener('click',()=>switchView(b.dataset.view)));
 $('go-settings').addEventListener('click',()=>switchView('settings'));
@@ -94,7 +94,7 @@ function render(){
  text('vpn-status',s?(s.network.vpn_interfaces.length?'VPN: интерфейс найден':'VPN: не обнаружен'):'VPN: неизвестно');
  text('down',bytes(s?.network?.download));text('up',bytes(s?.network?.upload));text('uptime','Аптайм: '+uptime(s?.uptime));
  const disks=$('disks');disks.className='card';if(!s?.disks?.length)empty(disks,s?'Нет доступных дисков':'Данные появятся после подключения');else{disks.replaceChildren();s.disks.forEach(d=>{const row=element('div','disk'),head=element('div','disk-head'),track=element('div','track'),bar=element('div');head.append(element('strong','',d.name),element('span','',gb(d.used)+' / '+gb(d.total)));bar.style.width=Math.max(0,Math.min(100,d.percent))+'%';track.append(bar);row.append(head,track);disks.append(row)})}
- renderConnection();renderHistory();renderProcesses();renderControl();
+ renderConnection();renderHistory();renderProcesses();renderRunningApps();renderControl();
 }
 function renderProcesses(){
  const container=$('process-list'); if(!connected){text('process-count','Нет данных');empty(container,'Подключите агент');return}
@@ -107,6 +107,22 @@ function renderProcesses(){
  container.append(row)}
 }
 $('process-search').addEventListener('input',renderProcesses);$('sort').addEventListener('change',renderProcesses);
+function renderRunningApps(){
+ const container=$('running-list'), list=connected?snapshot?.running_apps:null;
+ if(!Array.isArray(list)){text('running-count','Нет данных');empty(container,connected?'Список окон недоступен':'Ожидание подключения');return}
+ const q=$('running-search').value.toLowerCase();
+ const filtered=list.filter(a=>[a.name,...a.windows].some(v=>v.toLowerCase().includes(q)));
+ text('running-count',filtered.length+' из '+list.length+' приложений');container.replaceChildren();
+ if(!filtered.length){empty(container,q?'Ничего не найдено':'Нет открытых окон');return}
+ for(const a of filtered){
+  const row=element('div','list-row'),main=element('div','list-main'),numbers=element('div','list-numbers',a.cpu.toFixed(1)+'%');
+  main.append(element('strong','',a.name),element('div','app-window-title',a.windows.join(' · ')));
+  numbers.append(element('small','',Math.round(a.ram/1024**2)+' МБ'));
+  const button=element('button','mini','Закрыть');button.addEventListener('click',()=>confirmAction('Закрыть '+a.name+'?','Windows предложит сохранить изменения, если приложение это поддерживает.',{action:'close_app',pid:a.pid,started:a.started,confirm:true}));
+  row.append(processIcon('app'),main,numbers,button);container.append(row);
+ }
+}
+$('running-search').addEventListener('input',renderRunningApps);
 function renderControl(){
  const enabled=connected&&snapshot?.power_enabled;document.querySelectorAll('[data-action]').forEach(b=>b.disabled=!enabled);
  text('power-hint',!connected?'Команды недоступны без подключения.':enabled?'Выключение и перезагрузка выполняются с задержкой 30 секунд.':'Управление питанием выключено в настройках агента.');

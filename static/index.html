@@ -9,7 +9,7 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
-<link rel="stylesheet" href="/style.css">
+<link rel="stylesheet" href="/style.css?v=0.3.1">
 <title>RELAY — HX Bureau</title>
 </head>
 <body>
@@ -98,6 +98,11 @@
   <div class="tools"><div class="search-wrap"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="process-search" placeholder="Имя или PID" aria-label="Поиск процессов"></div><div class="select-wrap"><select id="sort" aria-label="Сортировка"><option value="cpu">CPU</option><option value="ram">RAM</option><option value="name">Имя</option></select><svg class="icon"><use href="#i-chevron"/></svg></div></div>
   <div class="card list" id="process-list"><div class="empty">Подключите агент</div></div>
 </section>
+ <section id="running-apps" class="view">
+  <div class="page-heading"><h1>Приложения</h1><p id="running-count">Нет данных</p></div>
+  <div class="tools"><div class="search-wrap"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="running-search" placeholder="Название или окно" aria-label="Поиск приложений"></div></div>
+  <div class="card list" id="running-list"><div class="empty">Ожидание данных</div></div>
+ </section>
 <section id="control" class="view">
   <div class="page-heading"><h1>Управление</h1><p>Команды на подключённом ПК</p></div>
   <div class="section-title"><h2>Питание</h2></div>
@@ -128,6 +133,7 @@
 </main>
 <nav class="nav" aria-label="Навигация">
   <button data-view="overview" class="selected" aria-current="page"><svg class="icon"><use href="#i-overview"/></svg><span>Обзор</span></button>
+    <button data-view="running-apps"><svg class="icon"><use href="#i-app"/></svg><span>Приложения</span></button>
   <button data-view="processes"><svg class="icon"><use href="#i-processes"/></svg><span>Процессы</span></button>
   <button data-view="control"><svg class="icon"><use href="#i-power"/></svg><span>Управление</span></button>
   <button data-view="settings"><svg class="icon"><use href="#i-settings"/></svg><span>Настройки</span></button>
@@ -135,5 +141,5 @@
 </div>
 <div id="toast" role="status" hidden></div>
 <dialog id="confirm-dialog"><h2 id="confirm-title">Подтвердите действие</h2><p id="confirm-message"></p><div class="dialog-actions"><button class="secondary" id="cancel-confirm">Отмена</button><button class="primary" id="accept-confirm">Выполнить</button></div></dialog>
-<script src="/app.js" defer></script>
+<script src="/app.js?v=0.3.1" defer></script>
 </body></html>
